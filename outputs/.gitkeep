@@ -1,0 +1,2 @@
+# This file ensures the outputs/ directory is tracked by Git.
+# Solar cache and weather cache files are created here at runtime.

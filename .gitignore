@@ -10,9 +10,23 @@ __pycache__/
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
 
-# Output and results (optional, comment out if you want to keep these tracked)
-# outputs/
-# results/
+# Runtime cache files (created automatically at runtime)
+outputs/solar_cache/*.json
+outputs/weather_cache/*.json
+
+# Large data files in outputs (too big for git)
+outputs/cleaned_hourly.csv
+outputs/daily_profiles.npy
+
+# But DO track the directory structure
+!outputs/
+!outputs/solar_cache/
+!outputs/weather_cache/
+!outputs/.gitkeep
+!outputs/solar_cache/.gitkeep
+!outputs/weather_cache/.gitkeep
+!results/
+!results/.gitkeep
 
 # OS files
 .DS_Store
@@ -20,3 +34,8 @@ Thumbs.db
 
 # VS Code settings
 .vscode/
+
+# Python virtual environment
+venv/
+.venv/
+env/
