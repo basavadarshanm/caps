@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IEMS — Intelligent Energy Management System</title>
+  <meta name="description" content="AI-powered energy advisor: estimate bills, find your ideal solar setup by budget, and get 2-day weather advisories for smarter solar use." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="logo">
+      <span class="logo-icon">⚡</span>
+      <span class="logo-text">IEMS <span class="logo-sub">Intelligent Energy Management</span></span>
+    </div>
+    <div class="header-status">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Connecting…</span>
+    </div>
+  </div>
+</header>
+
+<main class="wizard-shell">
+
+  <!-- Progress -->
+  <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar" style="width:14.28%"></div></div>
+
+  <!-- Step Nav -->
+  <nav class="step-nav" id="stepNav">
+    <div class="step-item active" id="nav1"><div class="step-circle">1</div><span>Budget</span></div>
+    <div class="step-connector"></div>
+    <div class="step-item" id="nav2"><div class="step-circle">2</div><span>Packages</span></div>
+    <div class="step-connector"></div>
+    <div class="step-item" id="nav3"><div class="step-circle">3</div><span>Weather</span></div>
+    <div class="step-connector"></div>
+    <div class="step-item" id="nav4"><div class="step-circle">4</div><span>Profiles</span></div>
+    <div class="step-connector"></div>
+    <div class="step-item" id="nav5"><div class="step-circle">5</div><span>Optimize</span></div>
+    <div class="step-connector"></div>
+    <div class="step-item" id="nav6"><div class="step-circle">6</div><span>DQN</span></div>
+    <div class="step-connector"></div>
+    <div class="step-item" id="nav7"><div class="step-circle">7</div><span>Report</span></div>
+  </nav>
+
+  <!-- ═══ STEP 1: BUDGET & SETUP ═══════════════════════════════════════ -->
+  <section class="wizard-step active" id="step1">
+    <div class="step-header">
+      <h1>What's your investment budget?</h1>
+      <p>We'll find the best solar setup for your home and budget — starting from just <strong>₹55,000</strong>.</p>
+    </div>
+
+    <div class="setup-grid">
+      <!-- Monthly Usage -->
+      <div class="input-card">
+        <div class="input-card-icon">🏠</div>
+        <label>Monthly Electricity Usage</label>
+        <div class="slider-group">
+          <input type="range" id="monthlyKwhSlider" min="50" max="1500" value="300" class="slider" oninput="syncInput('monthlyKwhSlider','monthlyKwh')" />
+          <div class="slider-value-wrap">
+            <input type="number" id="monthlyKwh" value="300" min="50" max="1500" oninput="syncSlider('monthlyKwh','monthlyKwhSlider')" />
+            <span class="unit">kWh/month</span>
+          </div>
+        </div>
+        <div class="input-hint">Average Indian home: 100–400 kWh/month</div>
+      </div>
+
+      <!-- Budget -->
+      <div class="input-card">
+        <div class="input-card-icon">💰</div>
+        <label>Your Solar Budget</label>
+        <div class="slider-group">
+          <input type="range" id="budgetSlider" min="30000" max="700000" value="150000" step="5000" class="slider" oninput="syncInput('budgetSlider','budgetInr')" />
+          <div class="slider-value-wrap">
+            <input type="number" id="budgetInr" value="150000" min="30000" max="700000" step="5000" oninput="syncSlider('budgetInr','budgetSlider')" />
+            <span class="unit">₹</span>
+          </div>
+        </div>
+        <div class="input-hint">Minimum viable system: ₹55,000 (1 kW on-grid)</div>
+      </div>
+
+      <!-- City -->
+      <div class="input-card">
+        <div class="input-card-icon">📍</div>
+        <label>Your City</label>
+        <select id="citySelect" onchange="updateLocation()" class="city-select">
+          <option value="12.97,77.59">Bengaluru, Karnataka</option>
+          <option value="13.08,80.27">Chennai, Tamil Nadu</option>
+          <option value="17.38,78.47">Hyderabad, Telangana</option>
+          <option value="18.52,73.86">Pune, Maharashtra</option>
+          <option value="19.07,72.87">Mumbai, Maharashtra</option>
+          <option value="28.61,77.21">Delhi, Delhi</option>
+          <option value="22.57,88.36">Kolkata, West Bengal</option>
+          <option value="23.03,72.58">Ahmedabad, Gujarat</option>
+          <option value="26.85,80.95">Lucknow, Uttar Pradesh</option>
+          <option value="15.31,75.14">Hubli, Karnataka</option>
+        </select>
+        <div class="input-hint" id="locationHint">📡 Lat: 12.97 | Lon: 77.59 | ~4.5 peak sun hrs/day</div>
+      </div>
+
+      <!-- Live Bill Preview -->
+      <div class="input-card highlight-card">
+        <div class="input-card-icon">📊</div>
+        <div class="bill-preview-label">Current Monthly Bill (BESCOM)</div>
+        <div class="bill-preview-amount" id="billPreviewAmount">₹ —</div>
+        <div class="bill-preview-sub" id="billPreviewSub">Enter your monthly kWh above</div>
+        <div class="bill-slabs" id="billSlabs"></div>
+      </div>
+    </div>
+
+    <!-- Live Best-Package Card -->
+    <div class="best-package-preview" id="bestPackagePreview" style="display:none">
+      <div class="bp-label">🎯 Best Package For Your Budget</div>
+      <div class="bp-body">
+        <div class="bp-left">
+          <div class="bp-emoji" id="bpEmoji">🌱</div>
+          <div class="bp-name" id="bpName">Starter</div>
+          <div class="bp-type" id="bpType">On-Grid</div>
+        </div>
+        <div class="bp-mid">
+          <div class="bp-spec" id="bpSpec">—</div>
+          <div class="bp-for" id="bpFor">—</div>
+        </div>
+        <div class="bp-right">
+          <div class="bp-cost-label">After Subsidy</div>
+          <div class="bp-cost" id="bpCost">—</div>
+          <div class="bp-saving" id="bpSaving">—</div>
+        </div>
+      </div>
+      <div class="bp-note" id="bpNote"></div>
+    </div>
+
+    <div class="infeasible-card" id="infeasibleCard" style="display:none">
+      <div class="inf-icon">⚠️</div>
+      <div class="inf-msg" id="infMsg">Minimum budget for solar: ₹55,000</div>
+      <div class="inf-sub">Consider PM Surya Ghar subsidy (up to ₹78,000 for 3 kW).</div>
+    </div>
+
+    <div class="step-footer">
+      <div></div>
+      <button class="btn-primary" onclick="goStep(2)">Compare All Packages →</button>
+    </div>
+  </section>
+
+  <!-- ═══ STEP 2: PACKAGE COMPARISON ═══════════════════════════════════ -->
+  <section class="wizard-step" id="step2">
+    <div class="step-header">
+      <h1>Choose Your Solar Package</h1>
+      <p>Realistic 2024 Indian market pricing. PM Surya Ghar subsidy already applied where eligible.</p>
+    </div>
+
+    <div class="loader-overlay" id="step2Loader"><div class="spinner"></div><p>Loading packages…</p></div>
+    <div id="step2Content" style="display:none">
+      <!-- Packages Grid -->
+      <div class="packages-grid" id="packagesGrid"></div>
+
+      <!-- Minimum Budget Note -->
+      <div class="min-budget-banner">
+        <span>💡 Minimum to go solar: <strong>₹55,000</strong></span>
+        <span>PM Surya Ghar subsidy: up to <strong>₹78,000</strong> for 3 kW systems</span>
+      </div>
+
+      <!-- Savings Chart -->
+      <div class="chart-card mt16">
+        <div class="chart-title">💰 Monthly Savings vs System Cost — All Packages</div>
+        <canvas id="packagesChart" height="180"></canvas>
+      </div>
+    </div>
+
+    <div class="step-footer">
+      <button class="btn-secondary" onclick="goStep(1)">← Back</button>
+      <button class="btn-primary" onclick="goStep(3)">Check Weather Forecast →</button>
+    </div>
+  </section>
+
+  <!-- ═══ STEP 3: 2-DAY WEATHER ADVISORY ════════════════════════════════ -->
+  <section class="wizard-step" id="step3">
+    <div class="step-header">
+      <h1>2-Day Solar Weather Forecast</h1>
+      <p>Real weather data for your city. We'll tell you exactly what to do today and tomorrow.</p>
+    </div>
+
+    <div class="loader-overlay" id="step3Loader"><div class="spinner"></div><p>Fetching real weather data from Open-Meteo…</p></div>
+    <div id="step3Content" style="display:none">
+
+      <!-- Alert Cards -->
+      <div class="alert-strip" id="alertStrip"></div>
+
+      <!-- Today / Tomorrow Cards -->
+      <div class="weather-duo">
+        <!-- TODAY -->
+        <div class="weather-day-card" id="todayCard">
+          <div class="wd-header">
+            <div class="wd-icon" id="todayIcon">☀️</div>
+            <div>
+              <div class="wd-title" id="todayTitle">Today</div>
+              <div class="wd-cond" id="todayCond">Loading…</div>
+            </div>
+            <div class="wd-solar-badge" id="todaySolarBadge">—</div>
+          </div>
+          <div class="wd-stats" id="todayStats"></div>
+          <div class="advisory-box" id="todayAdvisory"></div>
+          <div class="best-hours-label">⏰ Best hours to run appliances:</div>
+          <div class="best-hours" id="todayBestHours"></div>
+        </div>
+
+        <!-- TOMORROW -->
+        <div class="weather-day-card" id="tomorrowCard">
+          <div class="wd-header">
+            <div class="wd-icon" id="tomorrowIcon">🌤</div>
+            <div>
+              <div class="wd-title" id="tomorrowTitle">Tomorrow</div>
+              <div class="wd-cond" id="tomorrowCond">Loading…</div>
+            </div>
+            <div class="wd-solar-badge" id="tomorrowSolarBadge">—</div>
+          </div>
+          <div class="wd-stats" id="tomorrowStats"></div>
+          <div class="advisory-box" id="tomorrowAdvisory"></div>
+          <div class="best-hours-label">⏰ Best hours to run appliances:</div>
+          <div class="best-hours" id="tomorrowBestHours"></div>
+        </div>
+      </div>
+
+      <!-- Hourly solar chart -->
+      <div class="chart-card mt16">
+        <div class="chart-title">☀️ Hourly Solar Generation Forecast (48 hrs)</div>
+        <canvas id="weatherSolarChart" height="180"></canvas>
+      </div>
+
+      <!-- Rain / Cloud chart -->
+      <div class="chart-card mt16">
+        <div class="chart-title">🌧️ Cloud Cover & Rain Probability (48 hrs)</div>
+        <canvas id="weatherRainChart" height="160"></canvas>
+      </div>
+    </div>
+
+    <div class="step-footer">
+      <button class="btn-secondary" onclick="goStep(2)">← Back</button>
+      <button class="btn-primary" onclick="goStep(4)">Generate Load Profiles →</button>
+    </div>
+  </section>
+
+  <!-- ═══ STEP 4: PROFILES ═════════════════════════════════════════════ -->
+  <section class="wizard-step" id="step4">
+    <div class="step-header">
+      <h1>Your Energy Profiles</h1>
+      <p>Synthetic hourly load from K-Means smart meter clusters. Solar from NASA POWER API.</p>
+    </div>
+    <div class="loader-overlay" id="step4Loader"><div class="spinner"></div><p>Generating profiles…</p></div>
+    <div id="step4Content" style="display:none">
+      <div class="stats-row" id="profileStats"></div>
+      <div class="chart-duo">
+        <div class="chart-card"><div class="chart-title">⚡ Avg Daily Load Profile</div><canvas id="loadProfileChart" height="220"></canvas></div>
+        <div class="chart-card"><div class="chart-title">☀️ Avg Daily Solar Profile</div><canvas id="solarProfileChart" height="220"></canvas></div>
+      </div>
+      <div class="chart-card full-width mt16"><div class="chart-title">📈 30-Day Load vs Solar</div><canvas id="loadSolarChart" height="180"></canvas></div>
+    </div>
+    <div class="step-footer">
+      <button class="btn-secondary" onclick="goStep(3)">← Back</button>
+      <button class="btn-primary" onclick="goStep(5)">Run GA Optimization →</button>
+    </div>
+  </section>
+
+  <!-- ═══ STEP 5: GA OPTIMIZATION ════════════════════════════════════════ -->
+  <section class="wizard-step" id="step5">
+    <div class="step-header">
+      <h1>Genetic Algorithm — Optimal Sizing</h1>
+      <p>Evolutionary search finds the best solar + battery combination within your budget.</p>
+    </div>
+    <div class="loader-overlay" id="step5Loader"><div class="spinner"></div><p>Running Genetic Algorithm (50 generations)…</p></div>
+    <div id="step5Content" style="display:none">
+      <div class="optimal-grid">
+        <div class="optimal-card solar-card"><div class="oc-icon">☀️</div><div class="oc-value" id="optSolar">—</div><div class="oc-label">Optimal Solar</div></div>
+        <div class="optimal-card battery-card"><div class="oc-icon">🔋</div><div class="oc-value" id="optBattery">—</div><div class="oc-label">Optimal Battery</div></div>
+        <div class="optimal-card cost-card"><div class="oc-icon">💰</div><div class="oc-value" id="optCost">—</div><div class="oc-label">System Cost</div></div>
+        <div class="optimal-card savings-card"><div class="oc-icon">📈</div><div class="oc-value" id="optSavings">—</div><div class="oc-label">Monthly Savings</div></div>
+      </div>
+      <div class="metrics-row" id="gaMetrics"></div>
+      <div class="chart-card mt16"><div class="chart-title">🧬 GA Fitness Convergence</div><canvas id="gaChart" height="200"></canvas></div>
+      <div class="cost-breakdown" id="costBreakdown"></div>
+    </div>
+    <div class="step-footer">
+      <button class="btn-secondary" onclick="goStep(4)">← Back</button>
+      <button class="btn-primary" onclick="goStep(6)">Train DQN Agent →</button>
+    </div>
+  </section>
+
+  <!-- ═══ STEP 6: DQN ══════════════════════════════════════════════════ -->
+  <section class="wizard-step" id="step6">
+    <div class="step-header">
+      <h1>DQN — Smart Dispatch Control</h1>
+      <p>Deep Q-Network learns when to charge, discharge, or auto-manage — cutting your grid bill.</p>
+    </div>
+    <div class="loader-overlay" id="step6Loader"><div class="spinner"></div><p>Training DQN agent (50 episodes)… ~20–60 seconds.</p></div>
+    <div id="step6Content" style="display:none">
+      <div class="improvement-banner" id="dqnBanner">
+        <div class="imp-icon">🤖</div>
+        <div class="imp-text"><div class="imp-headline" id="dqnHeadline">DQN Training Complete</div><div class="imp-sub" id="dqnSub"></div></div>
+        <div class="imp-pct" id="dqnImpPct">—%</div>
+      </div>
+      <div class="dqn-stats" id="dqnStats"></div>
+      <div class="chart-duo">
+        <div class="chart-card"><div class="chart-title">📉 Grid Usage per Episode</div><canvas id="dqnGridChart" height="220"></canvas></div>
+        <div class="chart-card"><div class="chart-title">🏆 Reward per Episode</div><canvas id="dqnRewardChart" height="220"></canvas></div>
+      </div>
+      <div class="chart-card mt16"><div class="chart-title">🎮 Epsilon Decay (Exploration → Exploitation)</div><canvas id="dqnEpsilonChart" height="160"></canvas></div>
+    </div>
+    <div class="step-footer">
+      <button class="btn-secondary" onclick="goStep(5)">← Back</button>
+      <button class="btn-primary" onclick="goStep(7)">View Full Report →</button>
+    </div>
+  </section>
+
+  <!-- ═══ STEP 7: REPORT ══════════════════════════════════════════════ -->
+  <section class="wizard-step" id="step7">
+    <div class="step-header">
+      <h1>Full Economic Report</h1>
+      <p>Your 25-year investment analysis with today's real weather advisory.</p>
+    </div>
+    <div class="loader-overlay" id="step7Loader"><div class="spinner"></div><p>Generating report…</p></div>
+    <div id="step7Content" style="display:none">
+      <div class="report-hero"><div class="report-badge" id="reportBadge"></div><div class="report-headline" id="reportHeadline"></div></div>
+
+      <!-- Live weather advisory inside report -->
+      <div class="report-weather-strip" id="reportWeatherStrip"></div>
+
+      <div class="report-numbers" id="reportNumbers"></div>
+      <div class="chart-card mt16"><div class="chart-title">📊 25-Year NPV Cumulative Cash Flow</div><canvas id="npvChart" height="220"></canvas></div>
+      <div class="eco-card"><div class="eco-title">🌱 Environmental Impact</div><div class="eco-stats" id="ecoStats"></div></div>
+      <div class="report-table-card"><div class="report-table-title">📋 Complete System Summary</div><table class="report-table" id="reportTable"></table></div>
+      <div class="print-wrap">
+        <button class="btn-primary" onclick="window.print()">🖨️ Print / Download Report</button>
+        <button class="btn-secondary" onclick="goStep(1)">🔄 New Analysis</button>
+      </div>
+    </div>
+    <div class="step-footer no-print">
+      <button class="btn-secondary" onclick="goStep(6)">← Back</button>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -20,27 +20,36 @@ FRONTEND_DIR = os.path.join(SCRIPT_DIR, "web_app", "frontend")
 
 # ── Sanity checks ─────────────────────────────────────────────────────────
 def check_structure():
-    missing = []
-    for path, label in [
+    checks = [
         (BACKEND_PATH,  "web_app/backend/main.py"),
         (FRONTEND_DIR,  "web_app/frontend/"),
         (os.path.join(SCRIPT_DIR, "simulation_engine", "economics.py"),
                         "simulation_engine/economics.py"),
         (os.path.join(SCRIPT_DIR, "synthetic_load", "kmeans_model.pkl"),
                         "synthetic_load/kmeans_model.pkl"),
-    ]:
-        if not os.path.exists(path):
-            missing.append(label)
+    ]
+
+    missing = [label for path, label in checks if not os.path.exists(path)]
 
     if missing:
-        print("\n❌  Missing files detected:")
+        print("\n⚠️   Some files are missing from this clone:")
         for m in missing:
             print(f"    • {m}")
-        print("\n💡  Make sure you cloned the FULL repository:")
-        print("    git clone <repo-url>")
-        print("    cd Capstone_Project")
-        print("    python run_webapp.py\n")
-        sys.exit(1)
+        print()
+        print("    This usually means the original repo owner did not push all files.")
+        print("    Ask them to run:  git add -A && git commit -m 'add all' && git push")
+        print()
+
+        # Hard-stop only if the backend itself is missing
+        if not os.path.exists(BACKEND_PATH):
+            print("❌  Cannot start: web_app/backend/main.py is missing.\n")
+            sys.exit(1)
+
+        # Frontend missing is survivable — FastAPI will return 404 for /
+        if not os.path.exists(FRONTEND_DIR):
+            print("⚠️   Frontend folder missing — the API will still work at /docs")
+            print("     but the web UI will show a 404. Ask the repo owner to push frontend files.\n")
+
 
 # ── Check & install dependencies ─────────────────────────────────────────
 def install_deps():
